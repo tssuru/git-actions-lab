@@ -1,0 +1,96 @@
+name: Test Suite
+
+on:
+  push:
+    branches: [ master, develop ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  run-tests:
+    name: Testing - ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [18.x]
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Node ${{ matrix.node }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node }}
+        cache: 'npm'
+    
+    - name: Dependencies
+      run: npm ci
+    
+    - name: Execute Tests
+      run: npm test
+    
+    - name: Build Report
+      if: always()
+      shell: bash
+      run: |
+        if [ -f test-results/ctrf-report.json ]; then
+          node << 'EOF'
+          const fs = require('fs');
+          const data = JSON.parse(fs.readFileSync('test-results/ctrf-report.json', 'utf8'));
+          
+          let output = '### 🧪 ${{ matrix.os }} Results\n\n';
+          output += '| Item | Result |\n';
+          output += '|------|-------:|\n';
+          output += `| ✅ Success | ${data.results.summary.passed} |\n`;
+          output += `| ❌ Failures | ${data.results.summary.failed} |\n`;
+          output += `| ⏩ Skipped | ${data.results.summary.skipped} |\n`;
+          output += `| 📊 Total | ${data.results.summary.tests} |\n`;
+          output += `| ⏰ Time | ${(data.results.summary.duration / 1000).toFixed(2)}s |\n\n`;
+          
+          if (data.results.summary.failed > 0) {
+            output += '#### ❌ Failures\n\n';
+            data.results.tests.filter(t => t.status === 'failed').forEach(test => {
+              output += `- **${test.name}**\n`;
+              output += `  - Suite: ${test.suite || 'N/A'}\n`;
+              output += `  - Time: ${test.duration}ms\n`;
+              if (test.message) {
+                output += `  - Message: \`${test.message}\`\n`;
+              }
+            });
+            output += '\n';
+          }
+          
+          output += '#### ✅ Passed\n\n';
+          data.results.tests.filter(t => t.status === 'passed').forEach(test => {
+            output += `- ${test.name} _${test.duration}ms_\n`;
+          });
+          
+          fs.writeFileSync('report.md', output);
+        EOF
+        fi
+    
+    - name: Publish Summary
+      if: always()
+      shell: bash
+      run: |
+        if [ -f report.md ]; then
+          cat report.md >> $GITHUB_STEP_SUMMARY
+        fi
+    
+    - name: Store Report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: results-${{ matrix.os }}
+        path: report.md
+        if-no-files-found: warn
+          
+    - name: Store Coverage
+      if: matrix.os == 'ubuntu-latest'
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage
+        path: coverage/
+        if-no-files-found: warn

@@ -1,0 +1,17 @@
+{
+  "name": "string-utilities",
+  "version": "2.1.0",
+  "description": "String manipulation utilities",
+  "main": "lib/string-utils.js",
+  "scripts": {
+    "test": "jest --coverage"
+  },
+  "keywords": ["string", "utilities", "text"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "@jest/globals": "^29.7.0",
+    "jest-ctrf-json-reporter": "0.0.10"
+  }
+}
